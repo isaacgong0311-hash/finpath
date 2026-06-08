@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import BudgetForm from "@/components/BudgetForm";
 import AnalysisPanel from "@/components/AnalysisPanel";
 import FinancialPlan from "@/components/FinancialPlan";
@@ -23,6 +23,19 @@ export default function Home() {
   const [debts, setDebts] = useState<BudgetData["debts"]>([]);
   const [budgetContext, setBudgetContext] = useState("");
   const [isDemoMode, setIsDemoMode] = useState(false);
+  const planRef = useRef<HTMLDivElement>(null);
+
+  // Once the computed plan renders, scroll it into view so it's never missed
+  // below the tall form + streaming terminal.
+  useEffect(() => {
+    if (plan) {
+      const t = setTimeout(
+        () => planRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        180
+      );
+      return () => clearTimeout(t);
+    }
+  }, [plan]);
 
   async function handleBudgetSubmit(data: BudgetData) {
     // 1. Compute everything deterministically — instant, correct, no LLM.
@@ -132,7 +145,7 @@ export default function Home() {
 
       {/* Computed deterministic plan */}
       {plan && (
-        <div className="fp-plan-wrap">
+        <div className="fp-plan-wrap" ref={planRef}>
           <FinancialPlan analysis={plan} debts={debts} />
         </div>
       )}
