@@ -13,7 +13,30 @@ const DEFAULT_EXPENSES: Expense[] = [
   { category: "Other", amount: 0 },
 ];
 
+const DEMO_DATA: BudgetData = {
+  monthlyIncome: 3500,
+  expenses: [
+    { category: "Rent / Mortgage", amount: 1150 },
+    { category: "Groceries", amount: 380 },
+    { category: "Transportation", amount: 220 },
+    { category: "Utilities", amount: 110 },
+    { category: "Healthcare", amount: 75 },
+    { category: "Subscriptions / Entertainment", amount: 65 },
+    { category: "Other", amount: 140 },
+  ],
+  debts: [
+    { id: "d-demo-1", name: "Chase Credit Card", balance: 4200, interestRate: 24.9, minimumPayment: 95 },
+    { id: "d-demo-2", name: "Student Loan", balance: 18500, interestRate: 5.5, minimumPayment: 210 },
+  ],
+};
+
 const EMPTY_DEBT: Omit<Debt, "id"> = { name: "", balance: 0, interestRate: 0, minimumPayment: 0 };
+
+const EXPENSE_BENCHMARKS: Record<string, number> = {
+  "Rent / Mortgage": 30,
+  "Groceries": 15,
+  "Transportation": 15,
+};
 
 interface Props {
   onSubmit: (data: BudgetData) => void;
@@ -31,9 +54,13 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
   const totalDebtMin = debts.reduce((s, d) => s + (Number(d.minimumPayment) || 0), 0);
   const incomeNum = Number(income) || 0;
   const surplus = incomeNum - totalExpenses - totalDebtMin;
+  const totalSpending = totalExpenses + totalDebtMin;
+  const spendingPct = incomeNum > 0 ? Math.round((totalSpending / incomeNum) * 100) : 0;
 
   function updateExpense(idx: number, val: string) {
-    setExpenses((prev) => prev.map((e, i) => (i === idx ? { ...e, amount: Number(val) || 0 } : e)));
+    setExpenses((prev) =>
+      prev.map((e, i) => (i === idx ? { ...e, amount: Number(val) || 0 } : e))
+    );
   }
 
   function addDebt() {
@@ -47,22 +74,61 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
     setDebts((prev) => prev.filter((d) => d.id !== id));
   }
 
+  function loadDemo() {
+    setIncome(String(DEMO_DATA.monthlyIncome));
+    setExpenses(
+      DEFAULT_EXPENSES.map((def) => {
+        const match = DEMO_DATA.expenses.find((e) => e.category === def.category);
+        return match ?? def;
+      })
+    );
+    setDebts(DEMO_DATA.debts);
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!income || Number(income) <= 0) return;
-    onSubmit({ monthlyIncome: Number(income), expenses: expenses.filter((e) => e.amount > 0), debts });
+    onSubmit({
+      monthlyIncome: Number(income),
+      expenses: expenses.filter((e) => e.amount > 0),
+      debts,
+    });
+  }
+
+  function expensePct(amount: number) {
+    if (!incomeNum) return 0;
+    return Math.min((amount / incomeNum) * 100, 100);
+  }
+
+  function expenseStatus(category: string, pct: number): "ok" | "watch" | "high" {
+    const benchmark = EXPENSE_BENCHMARKS[category];
+    if (!benchmark) return pct > 20 ? "high" : pct > 14 ? "watch" : "ok";
+    return pct > benchmark ? "high" : pct > benchmark * 0.85 ? "watch" : "ok";
   }
 
   return (
     <div className="fp-card">
       <div className="fp-card-header">
         <span className="fp-card-title">Budget Input</span>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--grass)", letterSpacing: "0.08em" }}>
-          Step 01
-        </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button type="button" onClick={loadDemo} className="fp-btn-demo">
+            ◆ Load Demo
+          </button>
+          <span style={{
+            fontFamily: "var(--font-mono)", fontSize: 10,
+            color: "var(--grass)", letterSpacing: "0.08em",
+          }}>
+            Step 01
+          </span>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="fp-card-body" style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+      <form
+        onSubmit={handleSubmit}
+        className="fp-card-body"
+        style={{ display: "flex", flexDirection: "column", gap: 0 }}
+      >
+        {/* Income */}
         <div>
           <label className="fp-label">Monthly take-home income</label>
           <div className="fp-input-wrap">
@@ -80,20 +146,41 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
         </div>
 
         <div className="fp-grid-2">
-          {expenses.map((exp, i) => (
-            <div key={exp.category}>
-              <label className="fp-label">{exp.category}</label>
-              <div className="fp-input-wrap">
-                <span className="fp-input-sym">$</span>
-                <input
-                  type="number" min="0" step="1" placeholder="0"
-                  value={exp.amount === 0 ? "" : exp.amount}
-                  onChange={(e) => updateExpense(i, e.target.value)}
-                  className="fp-input"
-                />
+          {expenses.map((exp, i) => {
+            const pct = expensePct(exp.amount);
+            const status = exp.amount > 0 && incomeNum > 0
+              ? expenseStatus(exp.category, pct)
+              : "ok";
+            return (
+              <div key={exp.category}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+                  <label className="fp-label">{exp.category}</label>
+                  {exp.amount > 0 && incomeNum > 0 && (
+                    <span className={`fp-exp-pct fp-exp-pct--${status}`}>
+                      {Math.round(pct)}%
+                    </span>
+                  )}
+                </div>
+                <div className="fp-input-wrap">
+                  <span className="fp-input-sym">$</span>
+                  <input
+                    type="number" min="0" step="1" placeholder="0"
+                    value={exp.amount === 0 ? "" : exp.amount}
+                    onChange={(e) => updateExpense(i, e.target.value)}
+                    className="fp-input"
+                  />
+                </div>
+                {exp.amount > 0 && incomeNum > 0 && (
+                  <div className="fp-exp-bar-track">
+                    <div
+                      className={`fp-exp-bar fp-exp-bar--${status}`}
+                      style={{ width: `${Math.min(pct, 100)}%` }}
+                    />
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="fp-divider" style={{ marginTop: 18 }}>
@@ -103,25 +190,45 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
         {debts.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 10 }}>
             {debts.map((d) => (
-              <div key={d.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--r-sm)", padding: "8px 11px" }}>
+              <div
+                key={d.id}
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  background: "var(--bg-input)", border: "1px solid var(--border)",
+                  borderRadius: "var(--r-sm)", padding: "8px 11px",
+                }}
+              >
                 <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                  <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>{d.name}</span>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: "0.06em" }}>
-                    ${d.balance.toLocaleString()} {d.interestRate}% APR ${d.minimumPayment}/mo min
+                  <span style={{
+                    fontFamily: "var(--font-sans)", fontSize: 13,
+                    fontWeight: 600, color: "var(--ink)",
+                  }}>
+                    {d.name}
+                  </span>
+                  <span style={{
+                    fontFamily: "var(--font-mono)", fontSize: 10,
+                    color: "var(--ink-3)", letterSpacing: "0.06em",
+                  }}>
+                    ${d.balance.toLocaleString()} · {d.interestRate}% APR · ${d.minimumPayment}/mo min
                   </span>
                 </div>
-                <button type="button" onClick={() => removeDebt(d.id)} className="fp-debt-rm">x</button>
+                <button type="button" onClick={() => removeDebt(d.id)} className="fp-debt-rm">×</button>
               </div>
             ))}
           </div>
         )}
 
         {showDebtForm ? (
-          <div style={{ background: "var(--bg-input)", border: "1px solid var(--border)", borderRadius: "var(--r-md)", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{
+            background: "var(--bg-input)", border: "1px solid var(--border)",
+            borderRadius: "var(--r-md)", padding: 14,
+            display: "flex", flexDirection: "column", gap: 10,
+          }}>
             <div>
               <label className="fp-label">Debt name</label>
               <input type="text" placeholder="Chase Credit Card"
-                value={newDebt.name} onChange={(e) => setNewDebt((p) => ({ ...p, name: e.target.value }))}
+                value={newDebt.name}
+                onChange={(e) => setNewDebt((p) => ({ ...p, name: e.target.value }))}
                 className="fp-input" />
             </div>
             <div className="fp-grid-2">
@@ -165,14 +272,24 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
           </button>
         )}
 
+        {/* Spending summary */}
         {incomeNum > 0 && (
-          <div className="fp-surplus" style={{ marginTop: 16 }}>
-            <span className="label">
-              Spending: <strong style={{ color: "var(--ink)", fontWeight: 600 }}>${(totalExpenses + totalDebtMin).toLocaleString()}</strong>
-            </span>
-            <span className={`amount ${surplus > 0 ? "pos" : surplus < 0 ? "neg" : "zero"}`}>
-              {surplus >= 0 ? "+" : ""}${surplus.toLocaleString()} / mo
-            </span>
+          <div className="fp-budget-summary" style={{ marginTop: 16 }}>
+            <div className="fp-budget-bar-track">
+              <div
+                className={`fp-budget-bar ${spendingPct > 90 ? "high" : spendingPct > 75 ? "watch" : "ok"}`}
+                style={{ width: `${Math.min(spendingPct, 100)}%` }}
+              />
+            </div>
+            <div className="fp-budget-row">
+              <span className="fp-budget-label">
+                Spending: <strong>${totalSpending.toLocaleString()}</strong>
+                <span className="fp-budget-pct"> ({spendingPct}% of income)</span>
+              </span>
+              <span className={`fp-surplus-amt ${surplus > 0 ? "pos" : surplus < 0 ? "neg" : "zero"}`}>
+                {surplus >= 0 ? "+" : ""}${surplus.toLocaleString()} / mo
+              </span>
+            </div>
           </div>
         )}
 
@@ -182,7 +299,13 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
           className="fp-btn"
           style={{ width: "100%", marginTop: 16 }}
         >
-          {loading ? "Analyzing..." : "Analyze My Budget ->"}
+          {loading ? (
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className="fp-spinner" /> Analyzing...
+            </span>
+          ) : (
+            "Analyze My Budget →"
+          )}
         </button>
       </form>
     </div>

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import type { ChatMessage } from "@/lib/types";
 
 interface Props {
@@ -90,7 +91,7 @@ export default function ChatPanel({ context }: Props) {
               <div className="fp-msg-av">{m.role === "user" ? "I" : "FP"}</div>
               <div className="fp-msg-bub">
                 {m.role === "assistant" ? (
-                  <ReactMarkdown>{m.content || " "}</ReactMarkdown>
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content || " "}</ReactMarkdown>
                 ) : (
                   m.content
                 )}

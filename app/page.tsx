@@ -6,6 +6,13 @@ import AnalysisPanel from "@/components/AnalysisPanel";
 import ChatPanel from "@/components/ChatPanel";
 import type { BudgetData } from "@/lib/types";
 
+const STATS = [
+  { num: "37%",    label: "Can't cover a $400 emergency" },
+  { num: "$29B",   label: "Lost to preventable mistakes/yr" },
+  { num: "1 in 3", label: "Adults have no budget" },
+  { num: "$0",     label: "Cost to use FinPath" },
+];
+
 export default function Home() {
   const [analysis, setAnalysis] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -36,7 +43,6 @@ export default function Home() {
 
       if (!res.ok) throw new Error("Analysis failed");
 
-      // Check if we're in mock/demo mode
       const mode = res.headers.get("X-Analysis-Mode");
       if (mode === "mock") setIsDemoMode(true);
 
@@ -57,6 +63,13 @@ export default function Home() {
     }
   }
 
+  function handleReanalyze() {
+    setAnalysis("");
+    setHasAnalyzed(false);
+    setIsDemoMode(false);
+    setBudgetContext("");
+  }
+
   return (
     <>
       {/* Nav */}
@@ -64,7 +77,14 @@ export default function Home() {
         <span className="fp-nav-logo">
           Fin<span>Path</span>
         </span>
-        <span className="fp-nav-badge">AI Financial Coach · Free</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {hasAnalyzed && !streaming && (
+            <button onClick={handleReanalyze} className="fp-btn-ghost">
+              ↺ Re-analyze
+            </button>
+          )}
+          <span className="fp-nav-badge">AI Financial Coach · Free</span>
+        </div>
       </nav>
 
       {/* Demo mode banner */}
@@ -79,6 +99,7 @@ export default function Home() {
         <div className="fp-eyebrow">
           <div className="fp-eyebrow-line" />
           <span className="fp-eyebrow-text">STEMinate Hacks 2026 · Social Good + AI</span>
+          <div className="fp-eyebrow-line" />
         </div>
 
         <h1 className="fp-hero-h1">
@@ -93,17 +114,9 @@ export default function Home() {
 
         {/* Stat bar */}
         <div className="fp-stat-bar">
-          {[
-            { num: "37", unit: "%", label: "Can't cover $400 emergency" },
-            { num: "$29B", unit: "", label: "Lost to preventable mistakes/yr" },
-            { num: "1 in 3", unit: "", label: "Adults have no budget" },
-            { num: "0", unit: "$", label: "Cost to use FinPath" },
-          ].map((s) => (
+          {STATS.map((s) => (
             <div key={s.label} className="fp-stat">
-              <span className="fp-stat-num">
-                {s.num}
-                {s.unit && <span className="fp-stat-unit">{s.unit}</span>}
-              </span>
+              <span className="fp-stat-num">{s.num}</span>
               <span className="fp-stat-label">{s.label}</span>
             </div>
           ))}
@@ -112,16 +125,13 @@ export default function Home() {
 
       {/* Main 2-col grid */}
       <main className="fp-grid">
-        {/* Left — Budget form */}
         <BudgetForm onSubmit={handleBudgetSubmit} loading={streaming} />
-
-        {/* Right — Analysis terminal */}
         <AnalysisPanel text={analysis} streaming={streaming} hasStarted={hasAnalyzed} />
       </main>
 
       {/* Chat — appears after first analysis */}
       {hasAnalyzed && (
-        <div className="fp-chat-wrap">
+        <div className="fp-chat-wrap fp-fade-in">
           <ChatPanel context={budgetContext} />
         </div>
       )}

@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
 
   if (isMockMode() || !client) {
     return new NextResponse(mockAnalysis(body), {
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      headers: { "Content-Type": "text/plain; charset=utf-8", "X-Analysis-Mode": "mock" },
     });
   }
 

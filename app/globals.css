@@ -166,10 +166,6 @@ body {
   margin-bottom: 20px;
 }
 
-.fp-hero-h1 em {
-  font-style: normal;
-  color: var(--grass);
-}
 
 .fp-hero-sub {
   font-size: 17px;
@@ -945,3 +941,212 @@ input.fp-input:focus, textarea.fp-input:focus {
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
 .fp-term-body::-webkit-scrollbar-thumb { background: #1e2e1a; }
 .fp-msgs::-webkit-scrollbar-thumb { background: var(--border); }
+
+/* ─── Score gauge ────────────────────────────────────────── */
+.fp-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0 20px;
+  border-bottom: 1px solid #1a2a18;
+  margin-bottom: 18px;
+}
+
+.fp-gauge-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-top: -2px;
+}
+
+/* ─── Terminal streaming glow ────────────────────────────── */
+.fp-term-streaming {
+  box-shadow:
+    0 0 0 1px #111,
+    0 8px 32px rgba(0,0,0,.4),
+    0 0 48px rgba(74, 222, 128, 0.1),
+    0 0 80px rgba(74, 222, 128, 0.05);
+  transition: box-shadow 0.4s ease;
+}
+
+/* ─── Copy button ────────────────────────────────────────── */
+.fp-copy-btn {
+  background: none;
+  border: 1px solid #1e2e1a;
+  border-radius: 4px;
+  color: #4b6a42;
+  font-size: 13px;
+  padding: 2px 8px;
+  cursor: pointer;
+  line-height: 1.4;
+  transition: border-color .15s, color .15s;
+  font-family: var(--font-mono);
+}
+
+.fp-copy-btn:hover { border-color: var(--grass); color: var(--grass); }
+
+/* ─── Ghost button (re-analyze in nav) ──────────────────── */
+.fp-btn-ghost {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
+}
+
+.fp-btn-ghost:hover {
+  border-color: var(--grass);
+  color: var(--grass);
+  background: var(--grass-bg);
+}
+
+/* ─── Demo data button ───────────────────────────────────── */
+.fp-btn-demo {
+  background: transparent;
+  border: 1px solid rgba(22,163,74,.35);
+  border-radius: var(--r-sm);
+  color: var(--grass);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+
+.fp-btn-demo:hover {
+  background: var(--grass-bg);
+  border-color: var(--grass);
+}
+
+/* ─── Expense percentage badge ───────────────────────────── */
+.fp-exp-pct {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.fp-exp-pct--ok    { color: var(--grass); }
+.fp-exp-pct--watch { color: #f59e0b; }
+.fp-exp-pct--high  { color: #ef4444; }
+
+/* ─── Expense bar ────────────────────────────────────────── */
+.fp-exp-bar-track {
+  height: 3px;
+  background: var(--border);
+  border-radius: 99px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.fp-exp-bar {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.fp-exp-bar--ok    { background: var(--grass); }
+.fp-exp-bar--watch { background: #f59e0b; }
+.fp-exp-bar--high  { background: #ef4444; }
+
+/* ─── Budget summary ─────────────────────────────────────── */
+.fp-budget-summary {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 12px 14px 10px;
+}
+
+.fp-budget-bar-track {
+  height: 4px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.fp-budget-bar {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.3s ease;
+}
+
+.fp-budget-bar.ok    { background: var(--grass); }
+.fp-budget-bar.watch { background: #f59e0b; }
+.fp-budget-bar.high  { background: #ef4444; }
+
+.fp-budget-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fp-budget-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+
+.fp-budget-label strong { color: var(--ink); font-weight: 600; }
+
+.fp-budget-pct {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.fp-surplus-amt {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.fp-surplus-amt.pos  { color: var(--grass); }
+.fp-surplus-amt.neg  { color: #ef4444; }
+.fp-surplus-amt.zero { color: var(--ink-3); }
+
+/* ─── Button spinner ─────────────────────────────────────── */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.fp-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255,255,255,.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* ─── Fade-in animation ──────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.fp-fade-in {
+  animation: fadeInUp 0.45s ease forwards;
+}
+
+/* ─── Hero gradient text on em ───────────────────────────── */
+.fp-hero-h1 em {
+  background: linear-gradient(135deg, var(--grass) 0%, var(--grass-l) 60%, #86efac 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-style: normal;
+}
