@@ -29,22 +29,25 @@ The impact is direct and measurable: one good financial plan — knowing which d
 
 ## ⚙️ How It Works
 
-FinPath is a web application built on **Next.js 14** (App Router) with **Tailwind CSS** for the UI and **Groq's LLaMA 3.3 70B** (`llama-3.3-70b-versatile`) for blazing-fast AI inference.
+FinPath's core idea is a **separation of concerns that most "AI finance" tools get wrong**: we never let the language model do arithmetic. Instead:
 
-**The flow:**
+> **The engine computes. The AI coaches.**
 
-1. **Budget Input** — The user enters their monthly take-home income and fills in expense categories (rent, groceries, transportation, utilities, healthcare, subscriptions). They can optionally add debts with balance, APR, and minimum payment.
+A deterministic **financial engine written in TypeScript** ([`lib/finance.ts`](lib/finance.ts)) calculates every number the user sees. The LLM's only job is to explain those numbers in warm, plain English. This means the math is always correct, reproducible, and auditable — and the AI does what it's actually good at.
 
-2. **AI Analysis (streamed)** — The data is sent to a Next.js API route that calls Groq. The response streams back in real time with:
-   - A **Financial Health Score** (0–100) with a plain-English explanation
-   - A **Budget Breakdown Table** with color-coded status (🟢 OK / 🟡 Watch / 🔴 High) against recommended benchmarks
-   - **Top 3 Actionable Steps** — specific, achievable, not vague
-   - A **Debt Payoff Strategy** using the avalanche method (highest APR first), ordered by priority
-   - An **Emergency Fund Timeline** showing how long it takes to hit 3 months of savings at different saving rates
+**The deterministic engine computes:**
 
-3. **AI Chat** — After the analysis, a chat panel unlocks. Users can ask follow-up questions ("How do I negotiate my rent?", "Should I invest before paying off debt?") and get personalized answers grounded in their specific budget context.
+- A **transparent Financial Health Score** (0–100) from a published rubric — savings rate (30 pts), debt burden (25), housing cost (20), and emergency-fund coverage (25). Every sub-score is shown with the exact metric behind it. No black box.
+- A **month-by-month debt payoff simulation** comparing the **avalanche** (highest-APR-first) and **snowball** (lowest-balance-first) strategies — full amortization with interest accrual, rolling freed-up minimums into the next debt. It reports months-to-debt-free, total interest, and **exactly how much interest the recommended strategy saves**.
+- An **interactive payoff planner**: a slider re-runs the entire simulation live as the user models paying more or less toward debt.
+- A hand-built **SVG chart** plotting both strategies' balance curves over time (no charting library).
+- An **emergency-fund timeline** projecting months-to-goal for 3- and 6-month targets.
 
-**Groq's speed matters here.** Financial coaching is a conversation, not a report. When responses stream back in under a second, it feels like talking to a real advisor rather than waiting on a machine.
+**The AI (Groq + LLaMA 3.3 70B) then coaches** — it receives the exact computed figures and streams back a short, grounded narrative: where you stand, your #1 move this month, the real save-vs-pay-off-debt tension, and three actions for this week. It is explicitly instructed never to recompute or contradict the engine.
+
+**AI Chat** — A follow-up chat panel unlocks after analysis, answering questions ("Should I invest before paying off debt?") grounded in the user's specific computed context.
+
+**Demo Mode** — With no API key, the AI coaching falls back to realistic mock narratives, but **the entire computed plan is still 100% accurate** because it never depended on the model.
 
 ---
 
@@ -52,15 +55,19 @@ FinPath is a web application built on **Next.js 14** (App Router) with **Tailwin
 
 | Component | Description |
 |-----------|-------------|
-| `app/page.tsx` | Main UI — two-column layout: form (left) + streaming analysis (right) + chat panel below |
-| `components/BudgetForm.tsx` | Income, expense categories, and optional debt entries with live surplus/deficit counter |
-| `components/AnalysisPanel.tsx` | Streaming markdown renderer with animated cursor |
-| `components/ChatPanel.tsx` | Contextual follow-up Q&A with quick-start prompts |
-| `app/api/analyze/route.ts` | Groq streaming endpoint with structured prompting |
-| `app/api/chat/route.ts` | Groq chat endpoint with budget context injection |
-| `lib/groq.ts` | Groq client with graceful mock fallback when `GROQ_API_KEY` is absent |
+| **`lib/finance.ts`** | **The heart of FinPath — the deterministic engine. Health-score rubric, month-by-month payoff simulation, avalanche/snowball comparison, emergency-fund projection. Pure functions, isomorphic, zero LLM.** |
+| `components/FinancialPlan.tsx` | The computed dashboard — renders instantly from the engine, no waiting on AI |
+| `components/ScoreBreakdown.tsx` | Animated score gauge + transparent sub-score bars |
+| `components/DebtComparison.tsx` | Interactive payoff planner with live-recomputing slider and strategy cards |
+| `components/PayoffChart.tsx` | Hand-built SVG line chart of both payoff strategies over time |
+| `components/EmergencyTimeline.tsx` | Emergency-fund progress and timeline projections |
+| `components/BudgetForm.tsx` | Income, savings, expenses with live per-category % bars; one-click demo data |
+| `components/AnalysisPanel.tsx` | Streaming AI coaching terminal with copy-to-clipboard |
+| `components/ChatPanel.tsx` | Contextual follow-up Q&A grounded in the computed plan |
+| `app/api/analyze/route.ts` | Computes the plan server-side, then streams a Groq narrative grounded in those exact numbers |
+| `lib/groq.ts` | Groq client with graceful mock fallback |
 
-**Demo Mode:** If no Groq API key is configured, the app runs entirely with realistic mock responses — no broken states, no error messages, fully testable end to end.
+**Demo Mode:** With no API key, the AI coaching uses realistic mock narratives — but the computed plan is still fully accurate, because the numbers never came from the model.
 
 ---
 
@@ -85,9 +92,11 @@ FinPath is a web application built on **Next.js 14** (App Router) with **Tailwin
 
 ## 💡 Why It Wins
 
-The judges at STEMinate asked for **Impact and Intention over a generic prototype.** FinPath's story is simple: the people who most need financial advice are the ones who can least afford it. We built the thing that should have already existed — a patient, knowledgeable, non-judgmental financial coach that is free, private, and available at 2am when you're staring at a credit card bill and don't know what to do.
+The people who most need financial advice are the ones who can least afford it. We built the thing that should have already existed — a patient, knowledgeable, non-judgmental financial coach that is free, private, and available at 2am when you're staring at a credit card bill and don't know what to do.
 
-The AI isn't the point. The access is.
+And critically, **we built it to be trustworthy.** Most hackathon "AI finance" tools are a single LLM call that *hallucinates* your debt math — the one thing you absolutely cannot get wrong when someone's rent is on the line. FinPath inverts that: a real engine computes your numbers exactly, and the AI does what it's genuinely good at — meeting you where you are and explaining what to do next.
+
+The AI isn't the point. The access — and the accuracy — is.
 
 ---
 

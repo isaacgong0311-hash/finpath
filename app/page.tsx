@@ -3,8 +3,10 @@
 import { useState } from "react";
 import BudgetForm from "@/components/BudgetForm";
 import AnalysisPanel from "@/components/AnalysisPanel";
+import FinancialPlan from "@/components/FinancialPlan";
 import ChatPanel from "@/components/ChatPanel";
 import type { BudgetData } from "@/lib/types";
+import { computeAnalysis, type Analysis } from "@/lib/finance";
 
 const STATS = [
   { num: "37%",    label: "Can't cover a $400 emergency" },
@@ -14,26 +16,34 @@ const STATS = [
 ];
 
 export default function Home() {
-  const [analysis, setAnalysis] = useState("");
+  const [narrative, setNarrative] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
+  const [plan, setPlan] = useState<Analysis | null>(null);
+  const [debts, setDebts] = useState<BudgetData["debts"]>([]);
   const [budgetContext, setBudgetContext] = useState("");
   const [isDemoMode, setIsDemoMode] = useState(false);
 
   async function handleBudgetSubmit(data: BudgetData) {
-    setAnalysis("");
+    // 1. Compute everything deterministically — instant, correct, no LLM.
+    const computed = computeAnalysis(data);
+    setPlan(computed);
+    setDebts(data.debts);
+
+    setNarrative("");
     setStreaming(true);
     setHasAnalyzed(true);
 
-    const ctx = `Income: $${data.monthlyIncome}/mo. Expenses: ${data.expenses
-      .map((e) => `${e.category} $${e.amount}`)
-      .join(", ")}. ${
-      data.debts.length > 0
-        ? `Debts: ${data.debts.map((d) => `${d.name} $${d.balance} @ ${d.interestRate}%`).join(", ")}.`
-        : "No debts."
-    }`;
+    const ctx = `Income: $${data.monthlyIncome}/mo. Savings: $${data.currentSavings ?? 0}. ` +
+      `Health score: ${computed.health.score}/100 (${computed.health.label}). ` +
+      `Surplus: $${Math.round(computed.totals.surplus)}/mo. ` +
+      (computed.comparison
+        ? `Debts: ${data.debts.map((d) => `${d.name} $${d.balance} @ ${d.interestRate}%`).join(", ")}. ` +
+          `Recommended: ${computed.comparison.recommended}, saves $${Math.round(computed.comparison.interestSaved)} interest.`
+        : "No debts.");
     setBudgetContext(ctx);
 
+    // 2. Ask the AI to coach on top of the computed numbers.
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -49,48 +59,44 @@ export default function Home() {
       const reader = res.body!.getReader();
       const dec = new TextDecoder();
       let acc = "";
-
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         acc += dec.decode(value, { stream: true });
-        setAnalysis(acc);
+        setNarrative(acc);
       }
     } catch {
-      setAnalysis("Something went wrong. Please try again.");
+      setNarrative("The AI coach is unavailable, but your computed plan below is fully accurate.");
     } finally {
       setStreaming(false);
     }
   }
 
   function handleReanalyze() {
-    setAnalysis("");
+    setNarrative("");
+    setPlan(null);
     setHasAnalyzed(false);
     setIsDemoMode(false);
     setBudgetContext("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
     <>
       {/* Nav */}
       <nav className="fp-nav">
-        <span className="fp-nav-logo">
-          Fin<span>Path</span>
-        </span>
+        <span className="fp-nav-logo">Fin<span>Path</span></span>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {hasAnalyzed && !streaming && (
-            <button onClick={handleReanalyze} className="fp-btn-ghost">
-              ↺ Re-analyze
-            </button>
+            <button onClick={handleReanalyze} className="fp-btn-ghost">↺ New analysis</button>
           )}
           <span className="fp-nav-badge">AI Financial Coach · Free</span>
         </div>
       </nav>
 
-      {/* Demo mode banner */}
       {isDemoMode && (
         <div className="fp-demo-banner">
-          ◆ DEMO MODE — Running with mock AI responses. Add GROQ_API_KEY to .env.local for live analysis.
+          ◆ DEMO MODE — AI coaching uses mock responses. Your computed plan is still 100% accurate. Add GROQ_API_KEY for live coaching.
         </div>
       )}
 
@@ -101,18 +107,13 @@ export default function Home() {
           <span className="fp-eyebrow-text">STEMinate Hacks 2026 · Social Good + AI</span>
           <div className="fp-eyebrow-line" />
         </div>
-
         <h1 className="fp-hero-h1">
-          The financial coach<br />
-          <em>everyone deserves.</em>
+          The financial coach<br /><em>everyone deserves.</em>
         </h1>
-
         <p className="fp-hero-sub">
-          37% of Americans can&apos;t cover a $400 emergency. FinPath delivers the
-          personalized guidance that used to cost $200/hr — free, private, instant.
+          A real financial engine that simulates your debt payoff to the dollar —
+          paired with an AI coach that explains it in plain English. Free, private, instant.
         </p>
-
-        {/* Stat bar */}
         <div className="fp-stat-bar">
           {STATS.map((s) => (
             <div key={s.label} className="fp-stat">
@@ -123,13 +124,20 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Main 2-col grid */}
+      {/* Form + AI coach */}
       <main className="fp-grid">
         <BudgetForm onSubmit={handleBudgetSubmit} loading={streaming} />
-        <AnalysisPanel text={analysis} streaming={streaming} hasStarted={hasAnalyzed} />
+        <AnalysisPanel text={narrative} streaming={streaming} hasStarted={hasAnalyzed} />
       </main>
 
-      {/* Chat — appears after first analysis */}
+      {/* Computed deterministic plan */}
+      {plan && (
+        <div className="fp-plan-wrap">
+          <FinancialPlan analysis={plan} debts={debts} />
+        </div>
+      )}
+
+      {/* Chat */}
       {hasAnalyzed && (
         <div className="fp-chat-wrap fp-fade-in">
           <ChatPanel context={budgetContext} />
@@ -138,13 +146,11 @@ export default function Home() {
 
       {/* Footer */}
       <footer className="fp-footer">
-        <span className="fp-footer-logo">
-          Fin<span>Path</span>
-        </span>
+        <span className="fp-footer-logo">Fin<span>Path</span></span>
         <span className="fp-footer-note">
           Educational financial information only. Not financial, tax, or legal advice.
           <br />
-          Built for STEMinate Hacks 2026 · Powered by Groq + Llama 3.3 70B
+          Built for STEMinate Hacks 2026 · Engine in TypeScript · Coaching by Groq + Llama 3.3 70B
         </span>
       </footer>
     </>

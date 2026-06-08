@@ -1,142 +1,98 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getGroqClient, MODEL, isMockMode } from "@/lib/groq";
 import type { BudgetData } from "@/lib/types";
+import { computeAnalysis, usd, fmtMonths, type Analysis } from "@/lib/finance";
 
-const SYSTEM_PROMPT = `You are FinPath, an empathetic AI financial coach for everyday people.
-Analyze the user's budget and deliver a structured report with these sections, in order:
+const SYSTEM_PROMPT = `You are FinPath, a warm, expert, non-judgmental financial coach.
 
-## 💰 Financial Health Score: [X]/100 — [Label]
-One sentence on what the score reflects.
+You are given a user's budget AND a set of EXACT figures already computed by FinPath's deterministic engine: a health score, a debt-payoff simulation (avalanche vs snowball), and an emergency-fund timeline. These numbers are correct and final.
 
-## 📊 Budget Breakdown
-A markdown table: Category | Amount | % of Income | Status (🟢 OK / 🟡 Watch / 🔴 High).
-Flag housing >30%, food >15%, transport >15% as Watch/High. Then one sentence of insight.
+RULES:
+- NEVER recompute, restate as tables, or contradict the engine's numbers. Reference them naturally.
+- Do NOT output a score or big tables — the app already renders those visually next to you.
+- Write a SHORT coaching narrative (under ~280 words) in markdown with these sections:
 
-## ✅ Top 3 Action Items
-Three numbered, specific, immediately actionable steps. No vague advice.
+## Where you stand
+2–3 sentences reading their situation honestly, citing the score and one or two key drivers.
 
-## 🎯 Debt Payoff Strategy (Avalanche Method)
-Only include if debts were listed. Rank debts highest-APR first. Show the payoff sequence clearly.
-If no debts, skip this section.
+## Your #1 move this month
+The single highest-impact action, specific to their numbers.
 
-## 🏦 Emergency Fund Plan
-Target = 3 months of total spending. Show a 2-row table: savings rate → months to goal.
+## Save vs. pay off debt
+Address the real tension between building their emergency fund and attacking debt, given their surplus. Give a concrete split or sequence.
 
-End every response with exactly this line:
-*You've got this. Small steps lead to big changes.*
+## Do this week
+3 concrete, achievable bullets.
 
-Tone: honest, warm, non-judgmental. Use markdown formatting throughout.`;
+End with one short encouraging line in italics. Tone: warm, direct, never preachy.`;
 
-function buildUserMessage(data: BudgetData): string {
-  const totalExp = data.expenses.reduce((s, e) => s + e.amount, 0);
-  const totalDebt = data.debts.reduce((s, d) => s + d.minimumPayment, 0);
-  const total = totalExp + totalDebt;
-  const surplus = data.monthlyIncome - total;
+function buildPrompt(data: BudgetData, a: Analysis): string {
+  const t = a.totals;
+  const lines: string[] = [];
+  lines.push(`HEALTH SCORE: ${a.health.score}/100 (${a.health.label})`);
+  lines.push(`Sub-scores: ${a.health.subs.map((s) => `${s.label} ${Math.round(s.points)}/${s.max}`).join(", ")}`);
+  lines.push(`Income $${t.income}/mo · Spending ${usd(t.totalSpending)}/mo · Surplus ${usd(t.surplus)}/mo (${(t.savingsRate * 100).toFixed(0)}% rate)`);
+  lines.push(`Current savings ${usd(data.currentSavings ?? 0)} = ${a.emergency.monthsCovered.toFixed(1)} months covered.`);
+  lines.push(`Emergency: ${a.emergency.monthsTo3 !== null ? `${fmtMonths(a.emergency.monthsTo3)} to a 3-month fund at ${usd(a.emergency.monthlySaving)}/mo` : "no surplus to save yet"}.`);
 
-  const expLines = data.expenses.map((e) => `- ${e.category}: $${e.amount}`).join("\n");
-  const debtLines =
-    data.debts.length > 0
-      ? `Debts:\n${data.debts.map((d) => `- ${d.name}: $${d.balance.toLocaleString()} balance, ${d.interestRate}% APR, $${d.minimumPayment}/mo minimum`).join("\n")}`
-      : "No debts listed.";
+  if (a.comparison) {
+    const c = a.comparison;
+    const rec = c.recommended === "avalanche" ? c.avalanche : c.snowball;
+    lines.push(`DEBTS: ${data.debts.map((d) => `${d.name} ${usd(d.balance)} @ ${d.interestRate}% APR`).join("; ")}`);
+    lines.push(`Recommended strategy: ${c.recommended.toUpperCase()} — debt-free in ${fmtMonths(rec.months)}, ${usd(rec.totalInterest)} total interest, saving ${usd(c.interestSaved)} vs the other method (assuming ${usd(c.extra)}/mo extra).`);
+    lines.push(`Payoff order: ${rec.order.join(" → ")}.`);
+  } else {
+    lines.push("DEBTS: none.");
+  }
 
-  return `Monthly Income: $${data.monthlyIncome.toLocaleString()}
-
-Expenses:
-${expLines}
-
-${debtLines}
-
-Total spending: $${total.toLocaleString()}/mo
-Monthly surplus: $${surplus.toLocaleString()}
-
-Please analyze my budget.`;
+  const expSummary = data.expenses.map((e) => `${e.category} ${usd(e.amount)}`).join(", ");
+  lines.push(`Expenses: ${expSummary}.`);
+  return lines.join("\n");
 }
 
-function mockAnalysis(data: BudgetData): string {
-  const totalExp = data.expenses.reduce((s, e) => s + e.amount, 0);
-  const totalDebt = data.debts.reduce((s, d) => s + d.minimumPayment, 0);
-  const total = totalExp + totalDebt;
-  const surplus = data.monthlyIncome - total;
-  const score =
-    surplus <= 0 ? 28 : Math.min(88, 45 + Math.round((surplus / data.monthlyIncome) * 100));
-  const label =
-    score >= 75 ? "Strong Foundation" : score >= 55 ? "Room to Grow" : "Needs Attention";
-  const emergencyTarget = Math.round(total * 3);
-  const saveLow = Math.max(50, Math.round(surplus * 0.3));
-  const saveHigh = Math.max(100, Math.round(surplus * 0.6));
+function mockNarrative(data: BudgetData, a: Analysis): string {
+  const t = a.totals;
+  const c = a.comparison;
+  const debtLine = c
+    ? `Your highest-leverage move is the **${c.recommended}** method — it clears your debt in ${fmtMonths((c.recommended === "avalanche" ? c.avalanche : c.snowball).months)} and saves ${usd(c.interestSaved)} in interest versus the alternative.`
+    : `With no debt, your focus is building that emergency cushion and increasing your savings rate.`;
 
-  const expTable = data.expenses
-    .map((e) => {
-      const pct = Math.round((e.amount / data.monthlyIncome) * 100);
-      let st = "🟢 OK";
-      if (e.category.toLowerCase().includes("rent") || e.category.toLowerCase().includes("hous")) {
-        st = pct > 30 ? "🔴 High" : pct > 25 ? "🟡 Watch" : "🟢 OK";
-      } else {
-        st = pct > 20 ? "🔴 High" : pct > 15 ? "🟡 Watch" : "🟢 OK";
-      }
-      return `| ${e.category} | $${e.amount.toLocaleString()} | ${pct}% | ${st} |`;
-    })
-    .join("\n");
+  return `## Where you stand
 
-  const debtSection =
-    data.debts.length > 0
-      ? `## 🎯 Debt Payoff Strategy (Avalanche Method)
+You scored **${a.health.score}/100 — ${a.health.label}**. ${
+    t.surplus > 0
+      ? `You're keeping ${usd(t.surplus)}/mo (${(t.savingsRate * 100).toFixed(0)}% of income), which is the engine of everything that follows.`
+      : `You're running a deficit of ${usd(Math.abs(t.surplus))}/mo, so step one is freeing up cash flow.`
+  }
 
-Pay minimum on everything, then throw every extra dollar at the highest-rate debt:
+## Your #1 move this month
 
-${[...data.debts]
-  .sort((a, b) => b.interestRate - a.interestRate)
-  .map(
-    (d, i) =>
-      `**Step ${i + 1}:** ${d.name} — ${d.interestRate}% APR | $${d.balance.toLocaleString()} remaining | $${d.minimumPayment}/mo minimum`
-  )
-  .join("\n\n")}
+${debtLine}
 
-Once each debt is paid off, roll its payment into the next one.
+## Save vs. pay off debt
 
-`
-      : "";
+${
+  a.emergency.monthsCovered < 1
+    ? `Build a **$1,000 starter buffer first** — it stops a surprise expense from becoming new debt. Then redirect your surplus to debt.`
+    : `You've got ${a.emergency.monthsCovered.toFixed(1)} months saved. Split your ${usd(t.surplus)} surplus: keep a trickle to savings, send the rest at your top-APR debt.`
+}
 
-  return `## 💰 Financial Health Score: ${score}/100 — ${label}
+## Do this week
 
-Your monthly surplus of **$${surplus.toLocaleString()}** (${Math.round((surplus / data.monthlyIncome) * 100)}% of income) is the engine of your financial future.
+- Automate a transfer of part of your surplus on payday
+- Audit subscriptions — most people find $40–80/mo
+- ${c ? `Call your highest-APR lender and ask for a rate reduction` : `Open a high-yield savings account for your emergency fund`}
 
-## 📊 Budget Breakdown
-
-| Category | Amount | % of Income | Status |
-|----------|--------|-------------|--------|
-${expTable}
-
-**Benchmark:** Housing ≤30% · Food ≤15% · Transport ≤15% · Savings ≥20%
-
-## ✅ Top 3 Action Items
-
-1. **Automate savings on payday.** Move $${saveLow}–$${saveHigh}/mo to a separate HYSA the moment your paycheck hits. You can't spend what you don't see.
-2. **Audit subscriptions this week.** Streaming, gym, apps — cancel anything unused for 30+ days. Most people find $40–80/mo hiding here.
-3. **Build a $1,000 starter emergency fund first.** Before aggressive debt payoff or investing — this breaks the payday-loan cycle when surprises hit.
-
-${debtSection}## 🏦 Emergency Fund Plan
-
-Target: **$${emergencyTarget.toLocaleString()}** (3 months of expenses)
-
-| Monthly Savings | Months to Goal |
-|----------------|----------------|
-| $${saveLow.toLocaleString()} | ~${Math.ceil(emergencyTarget / saveLow)} months |
-| $${saveHigh.toLocaleString()} | ~${Math.ceil(emergencyTarget / saveHigh)} months |
-
----
-
-*You've got this. Small steps lead to big changes.*
-
-> ⚠️ **Demo Mode** — add \`GROQ_API_KEY\` to \`.env.local\` for live personalized AI analysis.`;
+*You've got this. Small, consistent steps compound into big change.*`;
 }
 
 export async function POST(req: NextRequest) {
   const body: BudgetData = await req.json();
+  const analysis = computeAnalysis(body);
   const client = getGroqClient();
 
   if (isMockMode() || !client) {
-    return new NextResponse(mockAnalysis(body), {
+    return new NextResponse(mockNarrative(body, analysis), {
       headers: { "Content-Type": "text/plain; charset=utf-8", "X-Analysis-Mode": "mock" },
     });
   }
@@ -145,11 +101,11 @@ export async function POST(req: NextRequest) {
     model: MODEL,
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: buildUserMessage(body) },
+      { role: "user", content: buildPrompt(body, analysis) },
     ],
     stream: true,
-    max_tokens: 1800,
-    temperature: 0.65,
+    max_tokens: 900,
+    temperature: 0.6,
   });
 
   const enc = new TextEncoder();
@@ -164,9 +120,6 @@ export async function POST(req: NextRequest) {
   });
 
   return new NextResponse(readable, {
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Transfer-Encoding": "chunked",
-    },
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Transfer-Encoding": "chunked" },
   });
 }

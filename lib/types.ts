@@ -13,6 +13,7 @@ export interface Debt {
 
 export interface BudgetData {
   monthlyIncome: number;
+  currentSavings?: number;
   expenses: Expense[];
   debts: Debt[];
 }

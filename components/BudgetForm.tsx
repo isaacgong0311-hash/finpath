@@ -15,18 +15,23 @@ const DEFAULT_EXPENSES: Expense[] = [
 
 const DEMO_DATA: BudgetData = {
   monthlyIncome: 3500,
+  currentSavings: 850,
   expenses: [
-    { category: "Rent / Mortgage", amount: 1150 },
-    { category: "Groceries", amount: 380 },
-    { category: "Transportation", amount: 220 },
-    { category: "Utilities", amount: 110 },
-    { category: "Healthcare", amount: 75 },
-    { category: "Subscriptions / Entertainment", amount: 65 },
-    { category: "Other", amount: 140 },
+    { category: "Rent / Mortgage", amount: 1300 },
+    { category: "Groceries", amount: 470 },
+    { category: "Transportation", amount: 300 },
+    { category: "Utilities", amount: 160 },
+    { category: "Healthcare", amount: 110 },
+    { category: "Subscriptions / Entertainment", amount: 80 },
+    { category: "Other", amount: 180 },
   ],
+  // Highest-APR (credit card) is NOT the smallest balance (medical) — this is
+  // exactly the case where avalanche vs snowball diverge, so the engine has
+  // something real to show.
   debts: [
-    { id: "d-demo-1", name: "Chase Credit Card", balance: 4200, interestRate: 24.9, minimumPayment: 95 },
-    { id: "d-demo-2", name: "Student Loan", balance: 18500, interestRate: 5.5, minimumPayment: 210 },
+    { id: "d-demo-1", name: "Credit Card", balance: 6800, interestRate: 23.9, minimumPayment: 150 },
+    { id: "d-demo-2", name: "Medical Bill", balance: 1200, interestRate: 0, minimumPayment: 50 },
+    { id: "d-demo-3", name: "Car Loan", balance: 9500, interestRate: 7.5, minimumPayment: 190 },
   ],
 };
 
@@ -45,6 +50,7 @@ interface Props {
 
 export default function BudgetForm({ onSubmit, loading }: Props) {
   const [income, setIncome] = useState<string>("");
+  const [savings, setSavings] = useState<string>("");
   const [expenses, setExpenses] = useState<Expense[]>(DEFAULT_EXPENSES);
   const [debts, setDebts] = useState<Debt[]>([]);
   const [showDebtForm, setShowDebtForm] = useState(false);
@@ -76,6 +82,7 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
 
   function loadDemo() {
     setIncome(String(DEMO_DATA.monthlyIncome));
+    setSavings(String(DEMO_DATA.currentSavings ?? 0));
     setExpenses(
       DEFAULT_EXPENSES.map((def) => {
         const match = DEMO_DATA.expenses.find((e) => e.category === def.category);
@@ -90,6 +97,7 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
     if (!income || Number(income) <= 0) return;
     onSubmit({
       monthlyIncome: Number(income),
+      currentSavings: Number(savings) || 0,
       expenses: expenses.filter((e) => e.amount > 0),
       debts,
     });
@@ -128,16 +136,29 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
         className="fp-card-body"
         style={{ display: "flex", flexDirection: "column", gap: 0 }}
       >
-        {/* Income */}
-        <div>
-          <label className="fp-label">Monthly take-home income</label>
-          <div className="fp-input-wrap">
-            <span className="fp-input-sym">$</span>
-            <input
-              type="number" min="0" step="1" placeholder="3,500"
-              value={income} onChange={(e) => setIncome(e.target.value)}
-              className="fp-input" required
-            />
+        {/* Income + savings */}
+        <div className="fp-grid-2">
+          <div>
+            <label className="fp-label">Monthly take-home income</label>
+            <div className="fp-input-wrap">
+              <span className="fp-input-sym">$</span>
+              <input
+                type="number" min="0" step="1" placeholder="3,500"
+                value={income} onChange={(e) => setIncome(e.target.value)}
+                className="fp-input" required
+              />
+            </div>
+          </div>
+          <div>
+            <label className="fp-label">Current savings</label>
+            <div className="fp-input-wrap">
+              <span className="fp-input-sym">$</span>
+              <input
+                type="number" min="0" step="1" placeholder="0"
+                value={savings} onChange={(e) => setSavings(e.target.value)}
+                className="fp-input"
+              />
+            </div>
           </div>
         </div>
 
