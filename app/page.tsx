@@ -25,20 +25,25 @@ export default function Home() {
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [demoSignal, setDemoSignal] = useState(0);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [savedData, setSavedData] = useState<BudgetData | null>(null);
   const planRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLElement>(null);
 
-  // Auto-run analysis from a shared URL (?data=BASE64)
+  // On mount: load from shared URL first, then fall back to localStorage.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const encoded = params.get("data");
-    if (!encoded) return;
-    try {
-      const data: BudgetData = JSON.parse(decodeURIComponent(atob(encoded)));
-      handleBudgetSubmit(data);
-    } catch {
-      // malformed param — just ignore
+    if (encoded) {
+      try {
+        const data: BudgetData = JSON.parse(decodeURIComponent(atob(encoded)));
+        handleBudgetSubmit(data);
+        return;
+      } catch { /* malformed — fall through */ }
     }
+    try {
+      const stored = localStorage.getItem("finpath_last");
+      if (stored) setSavedData(JSON.parse(stored));
+    } catch { /* storage unavailable */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -62,13 +67,15 @@ export default function Home() {
   }
 
   async function handleBudgetSubmit(data: BudgetData) {
-    // Encode this analysis into the URL so it can be shared or bookmarked.
+    // Persist to localStorage and encode into URL for sharing/bookmarking.
     try {
+      localStorage.setItem("finpath_last", JSON.stringify(data));
       const encoded = btoa(encodeURIComponent(JSON.stringify(data)));
       const url = new URL(window.location.href);
       url.searchParams.set("data", encoded);
       window.history.replaceState({}, "", url.toString());
-    } catch { /* non-ASCII edge case — skip silently */ }
+    } catch { /* storage or encoding unavailable */ }
+    setSavedData(null); // dismiss the resume banner once they've submitted
     // 1. Compute everything deterministically — instant, correct, no LLM.
     const computed = computeAnalysis(data);
     setPlan(computed);
@@ -122,6 +129,8 @@ export default function Home() {
     setHasAnalyzed(false);
     setIsDemoMode(false);
     setBudgetContext("");
+    setSavedData(null);
+    try { localStorage.removeItem("finpath_last"); } catch { /* ok */ }
     // Clear the shared-plan URL param so a fresh analysis doesn't re-trigger.
     const url = new URL(window.location.href);
     url.searchParams.delete("data");
@@ -150,6 +159,19 @@ export default function Home() {
       {isDemoMode && (
         <div className="fp-demo-banner">
           ◆ DEMO MODE — AI coaching uses mock responses. Your computed plan is still 100% accurate. Add GROQ_API_KEY for live coaching.
+        </div>
+      )}
+
+      {savedData && !hasAnalyzed && (
+        <div className="fp-resume-banner">
+          <span>◈ You have a saved plan from your last visit.</span>
+          <button
+            className="fp-resume-btn"
+            onClick={() => { handleBudgetSubmit(savedData); setSavedData(null); }}
+          >
+            Resume →
+          </button>
+          <button className="fp-resume-dismiss" onClick={() => setSavedData(null)}>✕</button>
         </div>
       )}
 

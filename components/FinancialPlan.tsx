@@ -4,6 +4,8 @@ import type { Analysis } from "@/lib/finance";
 import ScoreBreakdown from "./ScoreBreakdown";
 import DebtComparison from "./DebtComparison";
 import EmergencyTimeline from "./EmergencyTimeline";
+import CostOfWaiting from "./CostOfWaiting";
+import ResourcePanel from "./ResourcePanel";
 import type { Debt } from "@/lib/types";
 
 interface Props {
@@ -37,8 +39,13 @@ export default function FinancialPlan({ analysis, debts }: Props) {
       </div>
 
       {analysis.comparison && (
-        <DebtComparison debts={debts} surplus={analysis.totals.surplus} />
+        <>
+          <DebtComparison debts={debts} surplus={analysis.totals.surplus} />
+          <CostOfWaiting debts={debts} comparison={analysis.comparison} />
+        </>
       )}
+
+      <ResourcePanel health={analysis.health} />
     </section>
   );
 }
