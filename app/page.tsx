@@ -24,8 +24,23 @@ export default function Home() {
   const [budgetContext, setBudgetContext] = useState("");
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [demoSignal, setDemoSignal] = useState(0);
+  const [linkCopied, setLinkCopied] = useState(false);
   const planRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLElement>(null);
+
+  // Auto-run analysis from a shared URL (?data=BASE64)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const encoded = params.get("data");
+    if (!encoded) return;
+    try {
+      const data: BudgetData = JSON.parse(decodeURIComponent(atob(encoded)));
+      handleBudgetSubmit(data);
+    } catch {
+      // malformed param — just ignore
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Once the computed plan renders, scroll it into view so it's never missed
   // below the tall form + streaming terminal.
@@ -39,7 +54,21 @@ export default function Home() {
     }
   }, [plan]);
 
+  function copyShareLink() {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    });
+  }
+
   async function handleBudgetSubmit(data: BudgetData) {
+    // Encode this analysis into the URL so it can be shared or bookmarked.
+    try {
+      const encoded = btoa(encodeURIComponent(JSON.stringify(data)));
+      const url = new URL(window.location.href);
+      url.searchParams.set("data", encoded);
+      window.history.replaceState({}, "", url.toString());
+    } catch { /* non-ASCII edge case — skip silently */ }
     // 1. Compute everything deterministically — instant, correct, no LLM.
     const computed = computeAnalysis(data);
     setPlan(computed);
@@ -93,6 +122,10 @@ export default function Home() {
     setHasAnalyzed(false);
     setIsDemoMode(false);
     setBudgetContext("");
+    // Clear the shared-plan URL param so a fresh analysis doesn't re-trigger.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("data");
+    window.history.replaceState({}, "", url.toString());
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -103,7 +136,12 @@ export default function Home() {
         <span className="fp-nav-logo">Fin<span>Path</span></span>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {hasAnalyzed && !streaming && (
-            <button onClick={handleReanalyze} className="fp-btn-ghost">↺ New analysis</button>
+            <>
+              <button onClick={copyShareLink} className="fp-btn-ghost">
+                {linkCopied ? "✓ Copied!" : "⎘ Share plan"}
+              </button>
+              <button onClick={handleReanalyze} className="fp-btn-ghost">↺ New analysis</button>
+            </>
           )}
           <span className="fp-nav-badge">AI Financial Coach · Free</span>
         </div>
