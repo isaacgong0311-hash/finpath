@@ -100,4 +100,4 @@ The AI isn't the point. The access — and the accuracy — is.
 
 ---
 
-*Built in 72 hours for STEMinate Hacks 2026 by Isaac · [GitHub](https://github.com/isaacgong0311-hash/finpath) · [Live Demo](https://finpath-three.vercel.app)*
+*Built in 72 hours for STEMinate Hacks 2026 by Isaac · [GitHub](https://github.com/isaacgong0311-hash/finpath) · [Live Demo](https://finpath-cyan.vercel.app)*

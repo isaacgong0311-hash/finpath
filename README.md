@@ -1,6 +1,6 @@
 # FinPath — AI-Powered Financial Coaching for Everyone
 
-**[Live Demo](https://finpath-three.vercel.app)** · [STEMinate Hacks 2026](https://steminate.devpost.com)
+**[Live Demo](https://finpath-cyan.vercel.app)** · [STEMinate Hacks 2026](https://steminate.devpost.com)
 
 > Free, private, instant financial coaching — a real engine that computes your debt payoff to the dollar, paired with an AI coach that explains it in plain English.
 
