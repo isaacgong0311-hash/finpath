@@ -223,6 +223,129 @@ body {
   line-height: 1.4;
 }
 
+/* ─── Hero CTAs ──────────────────────────────────────────── */
+.fp-hero-cta-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 28px 0 36px;
+}
+
+.fp-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 26px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: transform .1s, box-shadow .1s, background .15s, border-color .15s;
+}
+
+.fp-hero-cta.primary {
+  background: var(--grass);
+  color: #fff;
+  border: none;
+  box-shadow: var(--shadow-btn);
+}
+
+.fp-hero-cta.primary:hover:not(:disabled) { background: var(--grass-d); }
+.fp-hero-cta.primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--grass-d);
+}
+.fp-hero-cta.primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+
+.fp-hero-cta.ghost {
+  background: transparent;
+  color: var(--ink-2);
+  border: 1px solid var(--border);
+}
+
+.fp-hero-cta.ghost:hover {
+  border-color: var(--grass);
+  color: var(--grass);
+  background: var(--grass-bg);
+}
+
+/* ─── How-it-works steps ─────────────────────────────────── */
+.fp-steps {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  max-width: 1100px;
+  margin: 0 auto 8px;
+  padding: 0 40px 28px;
+}
+
+.fp-step {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  position: relative;
+  padding: 16px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.fp-step-n {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--grass);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fp-step-text { display: flex; flex-direction: column; gap: 3px; }
+.fp-step-text strong {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.fp-step-text span {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.fp-step-arrow {
+  position: absolute;
+  right: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  font-size: 16px;
+  color: var(--grass);
+  background: var(--bg);
+  width: 18px;
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .fp-steps { flex-direction: column; padding: 0 20px 24px; }
+  .fp-step-arrow { display: none; }
+  .fp-hero-cta-row { margin: 22px 0 28px; }
+}
+
 /* ─── Main grid ──────────────────────────────────────────── */
 .fp-grid {
   position: relative;
@@ -567,7 +690,7 @@ input.fp-input:focus, textarea.fp-input:focus {
 
 .fp-term-idle-icon {
   font-size: 24px;
-  color: #222;
+  color: var(--term-green);
   margin-bottom: 10px;
 }
 
@@ -575,7 +698,7 @@ input.fp-input:focus, textarea.fp-input:focus {
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.7;
-  color: #2a2a2a;
+  color: #9cb894;
   text-align: center;
 }
 

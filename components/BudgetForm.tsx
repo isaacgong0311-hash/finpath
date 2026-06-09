@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { BudgetData, Debt, Expense } from "@/lib/types";
 
 const DEFAULT_EXPENSES: Expense[] = [
@@ -46,15 +46,26 @@ const EXPENSE_BENCHMARKS: Record<string, number> = {
 interface Props {
   onSubmit: (data: BudgetData) => void;
   loading: boolean;
+  demoSignal?: number;
 }
 
-export default function BudgetForm({ onSubmit, loading }: Props) {
+export default function BudgetForm({ onSubmit, loading, demoSignal = 0 }: Props) {
   const [income, setIncome] = useState<string>("");
   const [savings, setSavings] = useState<string>("");
   const [expenses, setExpenses] = useState<Expense[]>(DEFAULT_EXPENSES);
   const [debts, setDebts] = useState<Debt[]>([]);
   const [showDebtForm, setShowDebtForm] = useState(false);
   const [newDebt, setNewDebt] = useState<Omit<Debt, "id">>(EMPTY_DEBT);
+
+  // One-click example from the hero: fill the visible fields AND analyze in a
+  // single action. Submitting DEMO_DATA directly avoids waiting on state.
+  useEffect(() => {
+    if (demoSignal > 0) {
+      fillSample();
+      onSubmit(DEMO_DATA);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoSignal]);
 
   const totalExpenses = expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
   const totalDebtMin = debts.reduce((s, d) => s + (Number(d.minimumPayment) || 0), 0);
@@ -80,7 +91,7 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
     setDebts((prev) => prev.filter((d) => d.id !== id));
   }
 
-  function loadDemo() {
+  function fillSample() {
     setIncome(String(DEMO_DATA.monthlyIncome));
     setSavings(String(DEMO_DATA.currentSavings ?? 0));
     setExpenses(
@@ -117,18 +128,15 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
   return (
     <div className="fp-card">
       <div className="fp-card-header">
-        <span className="fp-card-title">Budget Input</span>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <button type="button" onClick={loadDemo} className="fp-btn-demo">
-            ◆ Load Demo
-          </button>
-          <span style={{
-            fontFamily: "var(--font-mono)", fontSize: 10,
-            color: "var(--grass)", letterSpacing: "0.08em",
-          }}>
-            Step 01
+        <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+          <span className="fp-card-title">Step 1 · Enter your budget</span>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)", letterSpacing: "0.04em" }}>
+            Just income is required — the rest is optional.
           </span>
         </div>
+        <button type="button" onClick={fillSample} className="fp-btn-demo">
+          ◆ Fill sample
+        </button>
       </div>
 
       <form
@@ -322,12 +330,18 @@ export default function BudgetForm({ onSubmit, loading }: Props) {
         >
           {loading ? (
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span className="fp-spinner" /> Analyzing...
+              <span className="fp-spinner" /> Building your plan...
             </span>
           ) : (
-            "Analyze My Budget →"
+            "Step 2 · Build my plan →"
           )}
         </button>
+        <span style={{
+          fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--ink-3)",
+          textAlign: "center", marginTop: 8, letterSpacing: "0.03em",
+        }}>
+          Your plan appears below in seconds — free, no sign-up.
+        </span>
       </form>
     </div>
   );

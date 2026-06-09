@@ -23,7 +23,9 @@ export default function Home() {
   const [debts, setDebts] = useState<BudgetData["debts"]>([]);
   const [budgetContext, setBudgetContext] = useState("");
   const [isDemoMode, setIsDemoMode] = useState(false);
+  const [demoSignal, setDemoSignal] = useState(0);
   const planRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLElement>(null);
 
   // Once the computed plan renders, scroll it into view so it's never missed
   // below the tall form + streaming terminal.
@@ -127,6 +129,24 @@ export default function Home() {
           A real financial engine that simulates your debt payoff to the dollar —
           paired with an AI coach that explains it in plain English. Free, private, instant.
         </p>
+
+        {/* Primary CTAs */}
+        <div className="fp-hero-cta-row">
+          <button
+            className="fp-hero-cta primary"
+            onClick={() => setDemoSignal((n) => n + 1)}
+            disabled={streaming}
+          >
+            ▶ See a live example
+          </button>
+          <button
+            className="fp-hero-cta ghost"
+            onClick={() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          >
+            Enter my own budget ↓
+          </button>
+        </div>
+
         <div className="fp-stat-bar">
           {STATS.map((s) => (
             <div key={s.label} className="fp-stat">
@@ -137,9 +157,27 @@ export default function Home() {
         </div>
       </section>
 
+      {/* How it works — 3 steps */}
+      <section className="fp-steps">
+        {[
+          { n: "1", t: "Enter your budget", d: "Income, expenses, and any debts. Or load a sample with one click." },
+          { n: "2", t: "Get an instant plan", d: "A calculated health score, debt payoff strategy, and savings timeline — in seconds." },
+          { n: "3", t: "Ask your AI coach", d: "Follow-up questions answered in plain English, grounded in your real numbers." },
+        ].map((s, i) => (
+          <div key={s.n} className="fp-step">
+            <span className="fp-step-n">{s.n}</span>
+            <div className="fp-step-text">
+              <strong>{s.t}</strong>
+              <span>{s.d}</span>
+            </div>
+            {i < 2 && <span className="fp-step-arrow">→</span>}
+          </div>
+        ))}
+      </section>
+
       {/* Form + AI coach */}
-      <main className="fp-grid">
-        <BudgetForm onSubmit={handleBudgetSubmit} loading={streaming} />
+      <main className="fp-grid" ref={formRef}>
+        <BudgetForm onSubmit={handleBudgetSubmit} loading={streaming} demoSignal={demoSignal} />
         <AnalysisPanel text={narrative} streaming={streaming} hasStarted={hasAnalyzed} />
       </main>
 

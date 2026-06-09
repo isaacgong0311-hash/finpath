@@ -58,14 +58,14 @@ export default function AnalysisPanel({ text, streaming, hasStarted }: Props) {
             <div style={{ marginTop: 20, width: "100%", maxWidth: 360 }}>
               {FEATURES.map((f) => (
                 <div key={f.sym} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "7px 0", borderBottom: "1px solid #111" }}>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#282828", letterSpacing: "0.06em", flexShrink: 0, paddingTop: 1 }}>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#6b7a62", letterSpacing: "0.06em", flexShrink: 0, paddingTop: 1 }}>
                     [{f.sym}]
                   </span>
                   <div>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "#383838", fontWeight: 600, letterSpacing: "0.04em", marginBottom: 2 }}>
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "#9cb894", fontWeight: 600, letterSpacing: "0.04em", marginBottom: 2 }}>
                       {f.title}
                     </div>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#262626", lineHeight: 1.5 }}>
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "#6b7a62", lineHeight: 1.5 }}>
                       {f.desc}
                     </div>
                   </div>
